@@ -3,7 +3,7 @@
 A command-line budget manager. **Release 1** (Practice 1) has the reliable core: you can add, list and report transactions, save and load them from CSV, undo the last change, and import a CSV.
 **Release 2** (Practice 2) adds a **pandas analysis** of any transactions CSV. It produces a data-quality report, an overview, a monthly summary, an expense ranking and category percentages, all calculated separately for each currency, plus CSV exports. See [Release 2 — pandas analysis](#release-2--pandas-analysis).
 
-**Reviewed commit:** `<filled in after the final commit>`
+**Reviewed commit:** `d0a9d3c3e0837a325994fbb311b69ef5939858fa` (Release 2 code, tests, data and reports). The only later commit adds this line.
 
 Python 3.10+ is required (developed on 3.13). Release 2 needs `pandas`, and the tests need `pytest`.
 
