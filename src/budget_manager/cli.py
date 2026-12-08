@@ -10,6 +10,11 @@ Usage (from the project root, with PYTHONPATH=src):
     python -m budget_manager report
     python -m budget_manager undo
     python -m budget_manager import data/sample_transactions.csv
+
+Release 2 (pandas analysis of any CSV, see analysis/commands.py):
+    python -m budget_manager analyse data/analysis_sample.csv
+    python -m budget_manager filter  data/analysis_sample.csv --month 2026-02 --category food
+    python -m budget_manager export  data/analysis_sample.csv --out-dir reports
 """
 from __future__ import annotations
 
@@ -20,6 +25,7 @@ from pathlib import Path
 from typing import Callable, Sequence
 
 from . import validation
+from .analysis.commands import ANALYSIS_COMMANDS, add_analysis_parsers, run_analysis_command
 from .models import CATEGORIES_BY_KIND, CURRENCIES, KINDS, Transaction
 from .services import BudgetService, ReadOnlyError
 from .storage import CsvStorage, StorageError
@@ -180,11 +186,15 @@ def build_parser() -> argparse.ArgumentParser:
     i = sub.add_parser("import", help="append valid rows from another CSV")
     i.add_argument("path")
     sub.add_parser("interactive", help="menu-driven mode (default)")
+    add_analysis_parsers(sub)
     return p
 
 
 def main(argv: Sequence[str] | None = None, input_fn=input, out=print) -> int:
     args = build_parser().parse_args(argv)
+    if args.command in ANALYSIS_COMMANDS:
+        # Release 2 commands read the file given on the command line and never write to it.
+        return run_analysis_command(args, out)
     try:
         service = BudgetService(CsvStorage(args.file))
     except StorageError as exc:

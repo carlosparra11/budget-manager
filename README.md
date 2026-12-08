@@ -1,10 +1,11 @@
-# Personal Budget Manager — Release 1
+# Personal Budget Manager — Release 2
 
-A command-line budget manager with a reliable core. You can add, list and report
-transactions, save and load them from CSV, undo the last change, and import a CSV.
-Every input is validated where it enters the system.
+A command-line budget manager. **Release 1** (Practice 1) has the reliable core: you can add, list and report transactions, save and load them from CSV, undo the last change, and import a CSV.
+**Release 2** (Practice 2) adds a **pandas analysis** of any transactions CSV. It produces a data-quality report, an overview, a monthly summary, an expense ranking and category percentages, all calculated separately for each currency, plus CSV exports. See [Release 2 — pandas analysis](#release-2--pandas-analysis).
 
-Standard library only. Python 3.10+ is required (developed on 3.13). Running the tests needs `pytest`.
+**Reviewed commit:** `<filled in after the final commit>`
+
+Python 3.10+ is required (developed on 3.13). Release 2 needs `pandas`, and the tests need `pytest`.
 
 ## Setup
 
@@ -12,7 +13,7 @@ Standard library only. Python 3.10+ is required (developed on 3.13). Running the
 cd budget-manager
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
-pip install pytest
+pip install pandas pytest       # or: pip install -e . pytest
 ```
 
 ## Run
@@ -38,7 +39,84 @@ python -m budget_manager import data/sample_transactions.csv
 Data is stored in `data/transactions.csv` by default. Use `--file PATH` to pick a different file.
 (If you'd rather not set `PYTHONPATH`, run `pip install -e .` and then the `budget` command.)
 
-## Example session
+## Release 2 — pandas analysis
+
+The Release 2 commands take the CSV to analyse as an argument. They **only read it**: the file is never modified, and invalid rows are never deleted or corrected.
+Run them from the project root with `PYTHONPATH=src` set, as above.
+
+### Commands
+
+Analyse a supplied file. This prints the data-quality report, overview, monthly summary, expense ranking and category %:
+
+```bash
+python -m budget_manager analyse data/analysis_sample.csv
+python -m budget_manager analyse data/analysis_invalid.csv     # 15 invalid rows listed, 3 analysed
+python -m budget_manager check   data/analysis_invalid.csv     # only the data-quality report
+```
+
+Filter transactions by year-month and/or category (the category ignores upper/lower case):
+
+```bash
+python -m budget_manager filter  data/analysis_sample.csv --month 2026-02
+python -m budget_manager filter  data/analysis_sample.csv --category food
+python -m budget_manager filter  data/analysis_sample.csv --month 2026-02 --category food
+python -m budget_manager analyse data/analysis_sample.csv --month 2026-03   # every summary for one month
+```
+
+Export the reports:
+
+```bash
+python -m budget_manager export data/analysis_sample.csv  --out-dir reports
+python -m budget_manager export data/analysis_invalid.csv --out-dir reports/invalid_example
+python -m budget_manager export data/analysis_sample.csv  --out-dir reports/march --month 2026-03
+```
+
+Each export writes `monthly_summary.csv` (`currency, year_month, income, expenses, balance`), `category_ranking.csv` (`currency, rank, category, total_spent, transactions, total_expenses, share_pct`) and `invalid_rows.csv` (`row, id, …, reason`).
+The examples above are already committed in `reports/`.
+If an output file would have the same path as the input file, the export is refused.
+
+Exit codes: `0` success, `1` the data cannot be analysed (missing, empty or unreadable file, missing columns, no valid rows), `2` invalid arguments (e.g. `--month 2026-13`). Error messages go to stderr.
+
+### Example
+
+```text
+$ python -m budget_manager filter data/analysis_sample.csv --month 2026-02 --category food
+Read 25 rows from data/analysis_sample.csv: 25 valid, 0 invalid.
+
+=== Transactions (month=2026-02, category=food) ===
+  id       date    kind category  amount currency
+T010 2026-02-06 expense     food    71.2      EUR
+T014 2026-02-20 expense     food    55.3      EUR
+
+=== Overview of the filtered transactions ===
+currency  transactions  total_income  total_expenses  balance
+     EUR             2           0.0           126.5   -126.5
+```
+
+### Validation in Release 2
+
+Every row is checked with the **same** `parse_transaction` as Release 1, so the [business rules](#business-rules-acceptance-criteria) below apply unchanged.
+Run on the Practice 1 file `data/sample_transactions.csv`, the analysis finds the same 7 valid rows as `import`.
+
+* **Missing file, empty file, header-only file, missing columns:** a clear message is shown and the exit code is 1.
+* **Invalid rows** are excluded from every total and listed with their spreadsheet row number (header = row 1) and **every** reason.
+* **Duplicate IDs:** *all* rows sharing an id are excluded, because the program can't know which one is real. This is stricter than Release 1's ledger, which keeps the first copy. See DESIGN.md.
+
+### Category percentage
+
+`share_pct = 100 × category expenses ÷ total_expenses`. Here `total_expenses` (the **denominator**, shown in its own column) is the sum of all valid *expenses* in the **same currency**, after any `--month` / `--category` filter. Income is never part of it.
+If there are no expenses (e.g. `--category salary`), the share is `N/A` instead of a division by zero.
+
+### Sample data
+
+* `data/analysis_sample.csv`: 25 valid transactions, January–March 2026, income and expenses, 10 categories, EUR and USD.
+* `data/analysis_invalid.csv`: 18 rows with 3 valid and 15 invalid. The invalid cases include a duplicate id (`T003` twice), invalid dates (`2026-02-30`, `15/02/2026`), invalid amounts (`-20.00`, `abc`, `0`, `inf`, `12.345`, blank), an invalid kind, category, currency and id.
+
+### Interpretation
+
+See [INTERPRETATION.md](INTERPRETATION.md).
+
+## Example session (Release 1)
 
 ```text
 $ python -m budget_manager add --kind expense --category food --amount 18,50
@@ -60,7 +138,17 @@ $ python -m budget_manager report
 python -m pytest -v
 ```
 
-There are 33 tests, grouped as follows:
+There are 47 tests: 33 for Release 1 in `tests/test_budget_manager.py` and 14 for Release 2 in `tests/test_analysis.py`.
+
+Release 2 tests (expected values calculated by hand):
+- **Normal summary:** totals per currency, monthly expenses and balance, category shares (60 % / 40 %), and the sample ranking (housing = 2,550.00).
+- **Filter:** month + category returns exactly `T003`. An invalid month raises an error.
+- **Boundary:** zero expenses gives `N/A`. `0.01` and `1,000,000.00` are accepted while `0` and `1,000,000.01` are rejected. Missing, empty and header-only files are handled. Missing columns are named.
+- **Invalid data:** every bad row in `analysis_invalid.csv` has its exact reason, both duplicate copies are rejected, and the file hash is unchanged. On the Practice 1 sample, the analysis finds the same valid rows as Release 1.
+- **Export / read-back:** exported CSVs are read back with the expected columns and values, and exporting over the input file is refused.
+- **CLI:** `analyse` / `export` return exit code 0, a missing file returns 1, and a bad month returns 2.
+
+Release 1 tests (33), grouped as follows:
 - **Normal path:** add → list → report, with exact totals.
 - **Boundaries:** `0.01` and `1,000,000.00` are accepted. `0`, `-12`, `1,000,000.01` and `18.505` are rejected. A leap day is valid and `2026-02-30` is rejected.
 - **Malformed input:** the sample file's bad rows each come back with their row number. A wrong header is a file-level error.
@@ -106,7 +194,14 @@ src/budget_manager/
   services.py    add / filter / summarise / undo / import
   storage.py     CSV load/save (atomic writes)
   cli.py         argparse + interactive menu, no business logic
-tests/           pytest suite
+  analysis/      Release 2 (pandas)
+    loading.py     read CSV, check columns, split valid/invalid (reuses parse_transaction)
+    summaries.py   overview, monthly summary, ranking, percentages, filter
+    export.py      report CSVs (never over the input file)
+    commands.py    analyse / check / filter / export subcommands
+data/            sample_transactions.csv (Release 1), analysis_sample.csv, analysis_invalid.csv
+reports/         exported example reports (Release 2)
+tests/           pytest suite (test_budget_manager.py, test_analysis.py)
 notebooks/       practice1_notebook.ipynb (Think → Predict → Test evidence)
 ```
 
@@ -117,4 +212,8 @@ notebooks/       practice1_notebook.ipynb (Think → Predict → Test evidence)
 - No edit or delete by ID yet.
 - One user and one process. If two copies of the program write to the same file at once, the last write wins.
 - The category and currency lists are hard-coded in `models.py`. They aren't configurable.
+- Release 2: the analysis never converts currencies, so there is no grand total across EUR and USD.
+- Release 2: rows with a duplicate id are all excluded until the file is fixed. This can hide one genuine transaction.
+- Release 2: exports reuse fixed file names and overwrite earlier reports in the same `--out-dir`. They never overwrite the input.
+- Release 2: validation is row-by-row (it reuses `parse_transaction`). That is fine for personal budgets but slower than vectorised pandas for very large files.
 - Amounts are stored as `float`. That is fine at 2-decimal precision for these sizes, but `Decimal` would be safer (planned for Release 2).

@@ -1,0 +1,8 @@
+currency,rank,category,total_spent,transactions,total_expenses,share_pct
+EUR,1,housing,850.0,1,1145.5,74.2
+EUR,2,utilities,88.4,1,1145.5,7.72
+EUR,3,food,80.1,1,1145.5,6.99
+EUR,4,health,45.0,1,1145.5,3.93
+EUR,5,entertainment,42.0,1,1145.5,3.67
+EUR,6,transport,40.0,1,1145.5,3.49
+USD,1,other,230.0,1,230.0,100.0

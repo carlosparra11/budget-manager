@@ -1,2 +1,2 @@
-"""Personal Budget Manager — Release 1."""
-__version__ = "1.0.0"
+"""Personal Budget Manager — Release 2."""
+__version__ = "2.0.0"

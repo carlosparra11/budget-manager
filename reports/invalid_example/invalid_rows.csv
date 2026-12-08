@@ -1,0 +1,16 @@
+row,id,date,kind,category,amount,currency,reason
+4,T003,2026-01-09,expense,transport,40.00,EUR,duplicate id T003 (all rows with this id are excluded)
+5,T003,2026-01-10,expense,entertainment,30.00,EUR,duplicate id T003 (all rows with this id are excluded)
+6,T004,2026-02-30,expense,food,25.00,EUR,date '2026-02-30' is not a real calendar date
+7,T005,15/02/2026,expense,utilities,80.00,EUR,"date '15/02/2026' must use ISO format YYYY-MM-DD, e.g. 2026-09-04"
+8,T006,2026-02-12,expense,food,-20.00,EUR,amount must be > 0 (got -20.00); use kind=expense for money out
+9,T007,2026-02-13,expense,food,abc,EUR,amount 'abc' is not a number
+10,T008,2026-02-14,expense,entertainment,0,EUR,amount must be > 0
+11,T009,2026-02-15,expense,entertainment,inf,EUR,amount 'inf' is not a finite number
+12,T010,2026-02-16,refund,other,15.00,EUR,"kind 'refund' must be one of: expense, income"
+13,T011,2026-02-17,expense,,12.00,EUR,category is required
+14,T012,2026-02-18,expense,food,18.00,XYZ,"currency 'XYZ' must be one of: EUR, USD, GBP"
+15,abc,2026-02-19,expense,food,10.00,EUR,id 'abc' must look like T001 (T + at least 3 digits)
+16,T013,2026-02-20,expense,food,,EUR,amount is required
+17,T014,2026-02-21,expense,food,12.345,EUR,amount '12.345' must have at most 2 decimal places
+18,T015,2026-02-22,expense,gadgets,10.00,EUR,"category 'gadgets' is not allowed for expense; use one of: food, housing, transport, utilities, health, entertainment, education, other"
